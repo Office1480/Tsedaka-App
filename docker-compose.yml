@@ -1,0 +1,28 @@
+# Démarrage : copier .env.example en .env, choisir un mot de passe, puis « docker compose up -d --build »
+services:
+  tsedaka:
+    build: .
+    image: tsedaka:latest
+    container_name: tsedaka
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data:/data            # base SQLite + sauvegardes quotidiennes (data/backups)
+    ports:
+      - "${HTTP_PORT:-8080}:8080"
+
+  # HTTPS automatique (Let's Encrypt) si vous avez un nom de domaine pointant vers le serveur :
+  #   DOMAIN=dons.mondomaine.com dans .env, puis « docker compose --profile https up -d --build »
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [tsedaka]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    command: caddy reverse-proxy --from ${DOMAIN:-localhost} --to tsedaka:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/caddy-data:/data

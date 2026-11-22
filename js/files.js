@@ -26,9 +26,27 @@ async function tx(mode, fn) {
   });
 }
 
-export const putFile = (id, blob) => tx('readwrite', (s) => s.put(blob, id));
-export const getFile = (id) => tx('readonly', (s) => s.get(id));
-export const deleteFile = (id) => tx('readwrite', (s) => s.delete(id));
+// Copie distante (serveur Tsédaka), branchée par sync.js quand l'app tourne avec le serveur.
+let remote = null;
+export const setRemote = (r) => { remote = r; };
+
+export const getLocalFile = (id) => tx('readonly', (s) => s.get(id));
+export async function putFile(id, blob) {
+  await tx('readwrite', (s) => s.put(blob, id));
+  remote?.put(id);
+}
+export async function getFile(id) {
+  let blob = await getLocalFile(id);
+  if (!blob && remote) {
+    blob = await remote.get(id);
+    if (blob) await tx('readwrite', (s) => s.put(blob, id)).catch(() => {});
+  }
+  return blob;
+}
+export async function deleteFile(id) {
+  await tx('readwrite', (s) => s.delete(id));
+  remote?.del(id);
+}
 export const allFileIds = () => tx('readonly', (s) => s.getAllKeys());
 
 // Réduit les photos (scan caméra) pour économiser l'espace ; les PDF sont gardés tels quels.

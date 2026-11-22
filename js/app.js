@@ -7,6 +7,7 @@ import { parseDonation, isYes, isNo } from './parser.js';
 import * as voice from './voice.js';
 import { quoteFor } from './quotes.js';
 import * as drive from './drive.js';
+import * as sync from './sync.js';
 import { putFile, getFile, deleteFile, allFileIds, prepareFile, blobToDataURL, dataURLToBlob } from './files.js';
 
 // ---------- Utilitaires ----------
@@ -1174,8 +1175,9 @@ function openSettings() {
         <label class="field"><span>Taux du maasser (%)</span><input type="text" inputmode="decimal" name="maaserRate" value="${st.maaserRate}"></label>
       </div>
       <button class="btn gold full" type="submit">${ICON.check}<span>Enregistrer les taux</span></button>
-      <h4 class="section-title">Sauvegarde Google Drive</h4>
-      <div class="drive-box" data-drive></div>
+      ${sync.active() ? `<h4 class="section-title">Serveur & base de données</h4>
+      <div class="drive-box" data-server></div>` : `<h4 class="section-title">Sauvegarde Google Drive</h4>
+      <div class="drive-box" data-drive></div>`}
       <h4 class="section-title">Fichiers</h4>
       <div class="stack">
         <button type="button" class="btn ghost full" data-export>Exporter une sauvegarde (.json)</button>
@@ -1197,11 +1199,25 @@ function openSettings() {
       await closeSheet();
       toast('Réglages enregistrés');
     });
+    let off = () => {};
     const box = $('[data-drive]', f);
-    const draw = () => { box.innerHTML = driveSection(); };
-    draw();
-    const off = drive.onDriveChange(draw);
-    box.addEventListener('click', (e) => driveAction(e.target.closest('[data-d]')?.dataset.d, box));
+    if (box) {
+      const draw = () => { box.innerHTML = driveSection(); };
+      draw();
+      off = drive.onDriveChange(draw);
+      box.addEventListener('click', (e) => driveAction(e.target.closest('[data-d]')?.dataset.d, box));
+    }
+    const sbox = $('[data-server]', f);
+    if (sbox) {
+      const draw = () => { sbox.innerHTML = serverSection(); };
+      draw();
+      off = sync.onSyncChange(draw);
+      sbox.addEventListener('click', async (e) => {
+        const act = e.target.closest('[data-s]')?.dataset.s;
+        if (act === 'sync') { await sync.syncNow(); const st = sync.status(); toast(st.error ? `⚠ ${st.error}` : st.mode === 'offline' ? 'Hors-ligne · synchro au retour du réseau' : 'Synchronisé'); }
+        if (act === 'logout' && confirm('Se déconnecter sur cet appareil ?')) { await closeSheet(); sync.logout(); }
+      });
+    }
     $('[data-export]', f).onclick = exportBackup;
     $('[data-csv]', f).onclick = exportCSV;
     $('[data-import]', f).onchange = (e) => importBackup(e.target.files[0]);
@@ -1215,6 +1231,23 @@ function openSettings() {
     };
     return off;
   });
+}
+
+// ---------- Serveur (base SQLite) ----------
+function serverSection() {
+  const s = sync.status();
+  const state = s.busy ? 'Synchronisation…'
+    : s.mode === 'offline' ? 'Hors-ligne · les modifications partiront au retour du réseau'
+    : s.error ? `⚠ ${esc(s.error)}`
+    : s.dirty ? 'Modifications en attente d’envoi'
+    : s.lastSync ? `✓ Enregistré sur le serveur ${ago(s.lastSync)}` : 'Connexion…';
+  return `<p class="hint">Vos dons et reçus sont enregistrés dans la base du serveur, avec une copie complète chaque jour (30 jours gardés). Ouvrez la même adresse sur l’ordinateur ou le téléphone : tout est synchronisé.</p>
+    <div class="drive-status ${s.dirty || s.error || s.mode === 'offline' ? 'warn' : 'ok'}">${ICON.cloud}<span>${state}</span></div>
+    <div class="stack">
+      <button type="button" class="btn gold full" data-s="sync" ${s.busy ? 'disabled' : ''}>Synchroniser maintenant</button>
+      <a class="btn ghost full" href="${sync.downloadDbUrl()}" download>Télécharger la base (.db)</a>
+      <button type="button" class="link" data-s="logout">Se déconnecter</button>
+    </div>`;
 }
 
 // ---------- Google Drive ----------
@@ -1255,7 +1288,7 @@ const googleButton = () => `<button type="button" class="gbtn" data-act="google-
 function driveNudge() {
   let hidden = false;
   try { hidden = localStorage.getItem('tsedaka.nudge') === 'off'; } catch {}
-  if (hidden || drive.status().connected || !S().donations.length) return '';
+  if (hidden || sync.active() || drive.status().connected || !S().donations.length) return '';
   return `<div class="nudge">${ICON.cloud}<div><b>Ne perdez jamais vos dons</b><span>Sauvegarde automatique sur votre Google Drive.</span>${googleButton()}</div>
     <button class="icon-btn sm" data-act="nudge-off" aria-label="Masquer">✕</button></div>`;
 }
@@ -1308,6 +1341,13 @@ async function driveAction(act, box) {
 function updateCloud() {
   const btn = $('#cloud-btn');
   if (!btn) return;
+  if (sync.active()) {
+    const t = sync.status();
+    btn.hidden = false;
+    btn.className = 'icon-btn cloud ' + (t.busy ? 'busy' : t.mode === 'login' ? 'off' : t.error || t.mode === 'offline' || t.dirty ? 'warn' : 'ok');
+    btn.title = t.busy ? 'Synchronisation…' : t.mode === 'offline' ? 'Hors-ligne' : t.error ? t.error : t.dirty ? 'Envoi en attente' : 'Enregistré sur le serveur';
+    return;
+  }
   const s = drive.status();
   const hasData = S().donations.length > 0;
   btn.hidden = !s.connected && !hasData;
@@ -1315,6 +1355,11 @@ function updateCloud() {
   btn.title = !s.connected ? 'Sauvegarde Google Drive non activée' : s.busy ? 'Sauvegarde…' : s.dirty ? 'Sauvegarde en attente — toucher pour sauvegarder' : 'Sauvegardé sur Google Drive';
 }
 drive.onDriveChange(updateCloud);
+let lastMode = '';
+sync.onSyncChange(() => {
+  const m = sync.status().mode;
+  if (m !== lastMode) { lastMode = m; render(); } else updateCloud();
+});
 
 function download(name, blob) {
   const a = document.createElement('a');
@@ -1406,6 +1451,11 @@ const actions = {
   goto: (el) => go(el.dataset.view),
   settings: () => openSettings(),
   cloud: async () => {
+    if (sync.active()) {
+      await sync.syncNow();
+      const t = sync.status();
+      return toast(t.error ? `⚠ ${t.error}` : t.mode === 'offline' ? 'Hors-ligne · synchro au retour du réseau' : 'Enregistré sur le serveur');
+    }
     const s = drive.status();
     if (!s.connected) return openSettings();
     try {
@@ -1499,6 +1549,7 @@ document.addEventListener('change', (e) => {
 });
 
 render();
+sync.init();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -37,6 +37,35 @@ L’app a besoin d’un identifiant client OAuth Google, créé une fois pour to
 5. Copier l’ID client (`…apps.googleusercontent.com`) dans `GOOGLE_CLIENT_ID` de `js/config.js`.
 
 Google exige HTTPS (ou localhost) : la connexion ne fonctionne pas sur une adresse `http://192.168…`.
+## Mettre en ligne sur votre serveur (Docker + base SQLite)
+
+Un seul conteneur contient l'application et sa base de données SQLite (fichier `data/tsedaka.db`).
+Téléphone et ordinateur ouvrent la même adresse : tout est synchronisé, et l'app continue de marcher hors-ligne.
+
+```bash
+git clone https://github.com/Office1480/Tsedaka-App.git tsedaka
+cd tsedaka
+cp .env.example .env        # puis mettez votre mot de passe dans APP_PASSWORD
+docker compose up -d --build
+```
+
+L'app répond sur `http://IP-DU-SERVEUR:8080`. Pour l'installer sur Android (PWA), il faut du **HTTPS** :
+
+- **avec un nom de domaine** pointant vers le serveur : mettez `DOMAIN=dons.mondomaine.com` dans `.env`, puis
+  `docker compose --profile https up -d --build` (certificat Let's Encrypt automatique, ports 80 et 443) ;
+- **ou avec Tailscale** sur le serveur : `tailscale serve --bg 8080`.
+
+**Sauvegardes** : copie complète de la base chaque jour dans `data/backups/` (30 gardées, réglable avec `BACKUP_KEEP`),
+plus les 500 dernières versions dans la table `history`. Réglages → « Télécharger la base (.db) » depuis l'app.
+Pensez à copier le dossier `data/` ailleurs de temps en temps (autre disque, cloud).
+
+**Mise à jour** : `git pull && docker compose up -d --build`.
+
+**Reprendre vos données** : dans l'ancienne app, Réglages → « Exporter une sauvegarde (.json) », puis dans la nouvelle
+Réglages → « Restaurer une sauvegarde ».
+
+La base est consultable avec n'importe quel outil SQLite (tables `donations`, `incomes`, `pledges`, `beneficiaries`, `files`).
+
 ## Lancer en local
 
 ```bash

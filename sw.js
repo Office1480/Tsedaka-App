@@ -1,10 +1,10 @@
 ﻿// Service worker : l'app fonctionne hors-ligne.
 // RÃ©seau d'abord pour les fichiers de l'app (mises Ã  jour immÃ©diates), cache en secours ;
 // cache d'abord pour les polices Google.
-const CACHE = 'tsedaka-v8';
+const CACHE = 'tsedaka-v9';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/parser.js', 'js/voice.js', 'js/files.js', 'js/quotes.js',
-  'js/drive.js', 'js/config.js',
+  'js/drive.js', 'js/config.js', 'js/sync.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
     })));
     return;
   }
-  if (url.origin !== location.origin) return;
+  if (url.origin !== location.origin || url.pathname.includes('/api/')) return;
   e.respondWith(fetch(req).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;

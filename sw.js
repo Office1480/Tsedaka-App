@@ -1,10 +1,10 @@
 ﻿// Service worker : l'app fonctionne hors-ligne.
 // RÃ©seau d'abord pour les fichiers de l'app (mises Ã  jour immÃ©diates), cache en secours ;
 // cache d'abord pour les polices Google.
-const CACHE = 'tsedaka-v9';
+const CACHE = 'tsedaka-v10';
 const SHELL = [
   './', 'index.html', 'css/style.css', 'js/app.js', 'js/store.js', 'js/parser.js', 'js/voice.js', 'js/files.js', 'js/quotes.js',
-  'js/drive.js', 'js/config.js', 'js/sync.js',
+  'js/drive.js', 'js/config.js', 'js/sync.js', 'js/landing.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 

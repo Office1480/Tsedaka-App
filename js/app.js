@@ -49,12 +49,18 @@ const ICON = {
 
 // ---------- État de l'interface ----------
 const ui = { view: 'dons', year: new Date().getFullYear(), search: '', give: false, donTab: 'done' };
-try { ui.view = localStorage.getItem('tsedaka.view') || 'dons'; } catch {}
-if (ui.view === 'donner') ui.view = 'dons';
+const VIEWS = ['dons', 'synthese', 'maaser', 'tsedaka', 'donner'];
+const TITLES = { dons: 'Mes dons', synthese: 'Synthèse', maaser: 'Maasser', tsedaka: 'Tsédaka du jour', donner: 'Donner' };
+const fromPath = () => VIEWS.find((v) => location.pathname.replace(/\/+$/, '') === '/' + v);
+try { ui.view = fromPath() || localStorage.getItem('tsedaka.view') || 'dons'; } catch {}
+if (!VIEWS.includes(ui.view) || (ui.view === 'donner' && !fromPath())) ui.view = 'dons';
+try { if (location.protocol !== 'file:' && !fromPath()) history.replaceState(history.state, '', '/' + ui.view); } catch {}
 
 function go(view) {
+  const changed = ui.view !== view;
   ui.view = view;
   try { localStorage.setItem('tsedaka.view', view); } catch {}
+  try { if (changed && location.protocol !== 'file:') history.pushState({ view }, '', '/' + view); } catch {}
   render();
   window.scrollTo({ top: 0 });
 }
@@ -105,7 +111,11 @@ function closeSheet() {
 }
 
 window.addEventListener('popstate', () => {
-  if (!sheet) return;
+  if (!sheet) {
+    const v = fromPath();
+    if (v && v !== ui.view) { ui.view = v; render(); window.scrollTo({ top: 0 }); }
+    return;
+  }
   runSheetCleanup();
   const el = sheet;
   sheet = null;
@@ -124,6 +134,7 @@ function render() {
   if (ui.view !== 'donner') ui.give = false;
   $('#view').innerHTML = views[ui.view]();
   $$('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === ui.view));
+  document.title = `${TITLES[ui.view] || ''} · Tsédaka`;
   updateCloud();
   if (ui.view === 'dons') renderDonList();
 }
@@ -179,11 +190,23 @@ views.dons = () => {
       <h2 class="title">Mes dons</h2>
       ${yearPicker()}
     </div>
+    ${deskKpis()}
     ${quoteCard(['tsedaka', 'joie'], true)}
     <label class="search">${ICON.search}<input type="search" placeholder="Rechercher un bénéficiaire, une remarque…" value="${esc(ui.search)}" data-input="search"></label>
     <div id="don-list"></div>`}
   </section>`;
 };
+
+function deskKpis() {
+  const s = stats(ui.year);
+  const st = S().settings;
+  return `<div class="kpis desk-only">
+    <div class="kpi"><span>Total ${ui.year}</span><b>${money(s.total)}</b><small>${s.count} don${s.count > 1 ? 's' : ''}</small></div>
+    <div class="kpi"><span>Sif 46 reçus</span><b class="ok">${money(s.received)}</b><small>remboursement ${money(s.refundReceived)}</small></div>
+    <div class="kpi"><span>Reçus en attente</span><b class="wait">${money(s.pending)}</b><small>remboursement ${money(s.refundPending)}</small></div>
+    <div class="kpi" data-act="goto" data-view="maaser"><span>Maasser</span><b>${s.income ? pct(s.pct) : '—'}</b><small>${s.income ? (s.remaining > 0 ? `reste ${money(s.remaining)}` : 'accompli') : `objectif ${st.maaserRate} %`}</small></div>
+  </div>`;
+}
 
 // ---------- Promesses : dons à faire ----------
 const MOTIFS = ['Pauvre', 'Montée à la Torah', 'Hazkara', 'Refoua chelema', 'Chabbat', 'Fête', 'Mariage', 'Brit mila', 'Bar mitsva', 'Hatsla’ha', 'Kapara'];
@@ -847,6 +870,7 @@ views.synthese = () => {
   const promised = openPledgeTotal();
   return `<section class="page">
     <div class="list-head"><h2 class="title">Synthèse</h2>${yearPicker()}</div>
+    <div class="desk-cols"><div>
     <div class="hero">
       <div class="hero-label">Total donné en ${ui.year}</div>
       <div class="hero-amount">${money(s.total)}</div>
@@ -880,7 +904,8 @@ views.synthese = () => {
       : `<p class="muted">Aucun revenu saisi pour ${ui.year}. Ajoutez vos revenus dans l’onglet Maasser pour suivre vos ${st.maaserRate}&nbsp;%.</p>`}
     </div>
 
-    <h3 class="section-title">Par bénéficiaire</h3>
+    </div><div>
+    <h3 class="section-title first-desk">Par bénéficiaire</h3>
     <div class="card">
       ${s.byBeneficiary.length ? s.byBeneficiary.map((b) => `<div class="org">
         <div class="org-row"><span class="org-name">${esc(b.name)}</span><span class="org-amount">${money(b.amount)}</span></div>
@@ -889,6 +914,7 @@ views.synthese = () => {
       </div>`).join('') : `<p class="muted">Aucun don en ${ui.year}.</p>`}
     </div>
     ${quoteCard(['tsedaka', 'joie'])}
+    </div></div>
   </section>`;
 };
 
@@ -1102,6 +1128,7 @@ views.maaser = () => {
   const C = 2 * Math.PI * 54;
   return `<section class="page">
     <div class="list-head"><h2 class="title">Maasser</h2>${yearPicker()}</div>
+    <div class="desk-cols"><div>
     <div class="maaser-hero">
       <svg class="ring" viewBox="0 0 128 128" aria-hidden="true">
         <circle cx="64" cy="64" r="54" class="ring-bg"/>
@@ -1119,12 +1146,14 @@ views.maaser = () => {
         ${s.remaining > 0 && promised ? `<span class="tile-sub">dont ${money(Math.min(promised, s.remaining))} déjà promis</span>` : ''}</div>
     </div>
     ${quoteCard(['maaser'])}
+    </div><div>
     <button class="btn gold big full" data-act="new-income">${ICON.plus}<span>Ajouter un revenu</span></button>
     <h3 class="section-title">Revenus ${ui.year}</h3>
     ${incomes.length ? `<div class="card list">${incomes.map((i) => `<button class="income" data-act="edit-income" data-id="${i.id}">
         <span><span class="income-src">${esc(i.remark || 'Revenu')}</span><span class="don-meta">${esc(fmtDate(i.date))}</span></span>
         <span class="income-side"><span class="don-amount">${money(i.amount)}</span><span class="don-meta">maasser ${money((i.amount * st.maaserRate) / 100)}</span></span>
       </button>`).join('')}</div>` : `<div class="empty"><p class="muted">Aucun revenu saisi en ${ui.year}.</p></div>`}
+    </div></div>
   </section>`;
 };
 
@@ -1170,12 +1199,14 @@ function openSettings() {
   const st = S().settings;
   openSheet(`<form class="form" id="set-form">
       <h3 class="sheet-title">Réglages</h3>
+      ${sync.active() ? `<div class="account-box" data-account></div>` : ''}
+      <h4 class="section-title">Calculs</h4>
       <div class="grid2">
         <label class="field"><span>Taux remboursement Sif 46 (%)</span><input type="text" inputmode="decimal" name="taxRate" value="${st.taxRate}"></label>
         <label class="field"><span>Taux du maasser (%)</span><input type="text" inputmode="decimal" name="maaserRate" value="${st.maaserRate}"></label>
       </div>
       <button class="btn gold full" type="submit">${ICON.check}<span>Enregistrer les taux</span></button>
-      ${sync.active() ? `<h4 class="section-title">Serveur & base de données</h4>
+      ${sync.active() ? `<h4 class="section-title">Synchronisation</h4>
       <div class="drive-box" data-server></div>` : `<h4 class="section-title">Sauvegarde Google Drive</h4>
       <div class="drive-box" data-drive></div>`}
       <h4 class="section-title">Fichiers</h4>
@@ -1215,10 +1246,36 @@ function openSettings() {
       sbox.addEventListener('click', async (e) => {
         const act = e.target.closest('[data-s]')?.dataset.s;
         if (act === 'sync') { await sync.syncNow(); const st = sync.status(); toast(st.error ? `⚠ ${st.error}` : st.mode === 'offline' ? 'Hors-ligne · synchro au retour du réseau' : 'Synchronisé'); }
-        if (act === 'logout' && confirm('Se déconnecter sur cet appareil ?')) { await closeSheet(); sync.logout(); }
       });
     }
-    $('[data-export]', f).onclick = exportBackup;
+    const abox = $('[data-account]', f);
+    if (abox) {
+      const draw = () => { abox.innerHTML = accountSection(); };
+      draw();
+      const offSync = off;
+      const offAcc = sync.onSyncChange(() => { if (!abox.contains(document.activeElement)) draw(); });
+      off = () => { offSync(); offAcc(); };
+      abox.addEventListener('click', async (e) => {
+        const act = e.target.closest('[data-a]')?.dataset.a;
+        if (act === 'logout') {
+          if (!confirm('Se déconnecter ? Les données restent dans votre compte ; elles seront effacées de cet appareil.')) return;
+          await closeSheet();
+          if (await sync.logout()) toast('Déconnecté');
+        }
+        if (act === 'pw') $('[data-pwform]', abox).classList.toggle('hidden');
+        if (act === 'pw-save') {
+          const cur = $('[name=pwCurrent]', abox).value, nx = $('[name=pwNext]', abox).value;
+          try { await sync.changePassword(cur, nx); toast('Mot de passe modifié'); draw(); } catch (ex) { toast(ex.message); }
+        }
+        if (act === 'name-save') {
+          try { await sync.updateName($('[name=accName]', abox).value.trim()); toast('Nom enregistré'); } catch (ex) { toast(ex.message); }
+        }
+        if (act === 'signup') {
+          try { await sync.setSignupOpen(!sync.isSignupOpen()); toast(sync.isSignupOpen() ? 'Inscriptions ouvertes' : 'Inscriptions fermées'); draw(); } catch (ex) { toast(ex.message); }
+        }
+      });
+    }
+    $('[data-export]', f).onclick = () => (sync.active() ? download2(sync.exportUrl()) : exportBackup());
     $('[data-csv]', f).onclick = exportCSV;
     $('[data-import]', f).onchange = (e) => importBackup(e.target.files[0]);
     $('[data-wipe]', f).onclick = async () => {
@@ -1234,6 +1291,39 @@ function openSettings() {
 }
 
 // ---------- Serveur (base SQLite) ----------
+function accountSection() {
+  const u = sync.user() || {};
+  return `<div class="acc-head">
+      <span class="avatar big" style="--h:${hue(u.email)}">${esc(initial(u.name || u.email))}</span>
+      <div><b>${esc(u.name || 'Mon compte')}</b><span>${esc(u.email || '')}</span>${u.isAdmin ? '<em>Administrateur</em>' : ''}</div>
+    </div>
+    <div class="acc-row">
+      <label class="field grow"><span>Nom affiché</span><input name="accName" value="${esc(u.name || '')}" autocomplete="name"></label>
+      <button type="button" class="btn ghost sm" data-a="name-save">Enregistrer</button>
+    </div>
+    <div class="acc-actions">
+      <button type="button" class="btn ghost sm" data-a="pw">Changer le mot de passe</button>
+      ${u.isAdmin ? `<button type="button" class="btn ghost sm" data-a="signup">${sync.isSignupOpen() ? 'Fermer les inscriptions' : 'Ouvrir les inscriptions'}</button>` : ''}
+      <button type="button" class="btn danger-ghost sm" data-a="logout">Se déconnecter</button>
+    </div>
+    ${u.isAdmin ? `<p class="hint">Inscriptions ${sync.isSignupOpen() ? '<b>ouvertes</b> : d’autres personnes peuvent créer leur propre compte (chacun ne voit que ses données).' : '<b>fermées</b> : personne d’autre ne peut créer de compte sur ce site.'}</p>` : ''}
+    <div class="recurring-box hidden" data-pwform>
+      <div class="grid2">
+        <label class="field"><span>Mot de passe actuel</span><input type="password" name="pwCurrent" autocomplete="current-password"></label>
+        <label class="field"><span>Nouveau (8 caractères min.)</span><input type="password" name="pwNext" autocomplete="new-password"></label>
+      </div>
+      <button type="button" class="btn gold sm" data-a="pw-save">Changer le mot de passe</button>
+      <p class="hint">Vos autres appareils devront se reconnecter.</p>
+    </div>`;
+}
+
+function download2(url) {
+  const a = Object.assign(document.createElement('a'), { href: url, download: '' });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 function serverSection() {
   const s = sync.status();
   const state = s.busy ? 'Synchronisation…'
@@ -1241,13 +1331,9 @@ function serverSection() {
     : s.error ? `⚠ ${esc(s.error)}`
     : s.dirty ? 'Modifications en attente d’envoi'
     : s.lastSync ? `✓ Enregistré sur le serveur ${ago(s.lastSync)}` : 'Connexion…';
-  return `<p class="hint">Vos dons et reçus sont enregistrés dans la base du serveur, avec une copie complète chaque jour (30 jours gardés). Ouvrez la même adresse sur l’ordinateur ou le téléphone : tout est synchronisé.</p>
+  return `<p class="hint">Vos dons et reçus sont enregistrés dans votre compte sur le serveur (copie complète chaque jour). Connectez-vous avec le même compte sur l’ordinateur et le téléphone : tout est synchronisé automatiquement.</p>
     <div class="drive-status ${s.dirty || s.error || s.mode === 'offline' ? 'warn' : 'ok'}">${ICON.cloud}<span>${state}</span></div>
-    <div class="stack">
-      <button type="button" class="btn gold full" data-s="sync" ${s.busy ? 'disabled' : ''}>Synchroniser maintenant</button>
-      <a class="btn ghost full" href="${sync.downloadDbUrl()}" download>Télécharger la base (.db)</a>
-      <button type="button" class="link" data-s="logout">Se déconnecter</button>
-    </div>`;
+    <button type="button" class="btn ghost full" data-s="sync" ${s.busy ? 'disabled' : ''}>Synchroniser maintenant</button>`;
 }
 
 // ---------- Google Drive ----------
@@ -1338,7 +1424,22 @@ async function driveAction(act, box) {
   }
 }
 
+// Bas du menu latéral (ordinateur) : compte + état de la synchro.
+function updateSide() {
+  const box = $('#side-sync');
+  if (!box) return;
+  box.hidden = !sync.active();
+  if (!sync.active()) return;
+  const t = sync.status();
+  const u = sync.user() || {};
+  const cls = t.busy ? 'busy' : t.error || t.mode === 'offline' || t.dirty ? 'warn' : 'ok';
+  const label = t.busy ? 'Synchronisation…' : t.mode === 'offline' ? 'Hors-ligne' : t.error ? 'Erreur de synchro' : t.dirty ? 'Envoi en attente' : 'Synchronisé';
+  box.innerHTML = `<span class="avatar sm" style="--h:${hue(u.email)}">${esc(initial(u.name || u.email))}</span>
+    <span class="side-id"><b>${esc(u.name || u.email || '')}</b><span class="sync-${cls}"><i></i>${label}</span></span>`;
+}
+
 function updateCloud() {
+  updateSide();
   const btn = $('#cloud-btn');
   if (!btn) return;
   if (sync.active()) {
@@ -1533,6 +1634,7 @@ document.addEventListener('click', (e) => {
   actions[el.dataset.act]?.(el, e);
 });
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && sheet) { e.preventDefault(); closeSheet(); return; }
   if (e.key === 'Enter' && e.target.matches('article.don')) actions['edit-don'](e.target);
 });
 document.addEventListener('input', (e) => {
@@ -1552,5 +1654,5 @@ render();
 sync.init();
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
 }

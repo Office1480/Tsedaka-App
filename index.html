@@ -7,15 +7,38 @@
   <meta name="theme-color" content="#0a0c14" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Mes dons, reçus Sif 46, maasser et tsédaka quotidienne.">
   <title>Tsédaka</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Frank+Ruhl+Libre:wght@400;500;700&family=Rubik:wght@500;700&display=swap">
-  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="/css/style.css">
 </head>
 <body>
+  <aside class="sidebar" aria-label="Menu">
+    <div class="brand">
+      <span class="brand-mark" lang="he" aria-hidden="true">צ</span>
+      <div><h1>Tsédaka</h1><p class="brand-sub">Dons · Sif 46 · Maasser</p></div>
+    </div>
+    <button class="btn gold full side-new" data-act="new-don">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Nouveau don</span></button>
+    <button class="btn blue full side-voice" data-act="voice">
+      <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Dicter un don</span></button>
+    <nav class="side-nav">
+      <button class="tab side-link" data-view="dons"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg><span>Mes dons</span></button>
+      <button class="tab side-link" data-view="synthese"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Synthèse</span></button>
+      <button class="tab side-link" data-view="maaser"><svg viewBox="0 0 24 24"><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/><path d="M19 5L5 19"/></svg><span>Maasser</span></button>
+      <button class="tab side-link" data-view="tsedaka"><span class="side-coin" lang="he">צ</span><span>Tsédaka du jour</span></button>
+      <button class="tab side-link" data-view="donner"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg><span>Donner</span></button>
+    </nav>
+    <div class="side-foot">
+      <div class="side-sync" id="side-sync" hidden></div>
+      <button class="side-user" data-act="settings" id="side-user">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        <span>Réglages & compte</span></button>
+    </div>
+  </aside>
   <header class="top">
     <div class="top-inner">
       <div class="brand">
@@ -52,6 +75,6 @@
   </nav>
 
   <div id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="/js/app.js"></script>
 </body>
 </html>

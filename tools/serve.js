@@ -13,7 +13,7 @@ const TYPES = {
 
 http.createServer((req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (p.endsWith('/')) p += 'index.html';
+  if (!path.extname(p)) p = '/index.html'; // adresses du site (/dons…) → l'application
   const file = path.join(root, p);
   if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
   fs.readFile(file, (err, data) => {

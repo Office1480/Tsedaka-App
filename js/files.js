@@ -48,6 +48,8 @@ export async function deleteFile(id) {
   remote?.del(id);
 }
 export const allFileIds = () => tx('readonly', (s) => s.getAllKeys());
+// Vide les reçus de cet appareil uniquement (changement de compte, déconnexion).
+export const clearLocalFiles = () => tx('readwrite', (s) => s.clear());
 
 // Réduit les photos (scan caméra) pour économiser l'espace ; les PDF sont gardés tels quels.
 export async function prepareFile(file) {

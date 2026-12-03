@@ -39,32 +39,25 @@ L’app a besoin d’un identifiant client OAuth Google, créé une fois pour to
 Google exige HTTPS (ou localhost) : la connexion ne fonctionne pas sur une adresse `http://192.168…`.
 ## Mettre en ligne sur votre serveur (Docker + base SQLite)
 
-Un seul conteneur contient l'application et sa base de données SQLite (fichier `data/tsedaka.db`).
-Téléphone et ordinateur ouvrent la même adresse : tout est synchronisé, et l'app continue de marcher hors-ligne.
+Un vrai site web avec comptes utilisateurs : chacun crée son compte (e-mail + mot de passe) et retrouve ses dons
+sur l'ordinateur comme sur le téléphone, synchronisés automatiquement. Un seul conteneur, base SQLite (`data/tsedaka.db`).
 
 ```bash
 git clone https://github.com/Office1480/Tsedaka-App.git tsedaka
 cd tsedaka
-cp .env.example .env        # puis mettez votre mot de passe dans APP_PASSWORD
+cp .env.example .env
 docker compose up -d --build
 ```
 
-L'app répond sur `http://IP-DU-SERVEUR:8080`. Pour l'installer sur Android (PWA), il faut du **HTTPS** :
+Ouvrez le site et **créez le premier compte** : il devient administrateur. Les inscriptions se ferment ensuite
+automatiquement ; l'administrateur peut les rouvrir dans Réglages (pour un conjoint, par exemple — chaque compte ne voit que ses données).
 
-- **avec un nom de domaine** pointant vers le serveur : mettez `DOMAIN=dons.mondomaine.com` dans `.env`, puis
-  `docker compose --profile https up -d --build` (certificat Let's Encrypt automatique, ports 80 et 443) ;
-- **ou avec Tailscale** sur le serveur : `tailscale serve --bg 8080`.
+HTTPS (nécessaire pour installer l'app sur Android) : `DOMAIN=dons.mondomaine.com` dans `.env` puis
+`docker compose --profile https up -d --build`, ou derrière votre propre proxy (Traefik, Caddy, Nginx…).
 
-**Sauvegardes** : copie complète de la base chaque jour dans `data/backups/` (30 gardées, réglable avec `BACKUP_KEEP`),
-plus les 500 dernières versions dans la table `history`. Réglages → « Télécharger la base (.db) » depuis l'app.
-Pensez à copier le dossier `data/` ailleurs de temps en temps (autre disque, cloud).
-
-**Mise à jour** : `git pull && docker compose up -d --build`.
-
-**Reprendre vos données** : dans l'ancienne app, Réglages → « Exporter une sauvegarde (.json) », puis dans la nouvelle
-Réglages → « Restaurer une sauvegarde ».
-
-La base est consultable avec n'importe quel outil SQLite (tables `donations`, `incomes`, `pledges`, `beneficiaries`, `files`).
+- **Sauvegardes** : copie complète de la base chaque jour dans `data/backups/` (30 gardées), et les 300 dernières versions de chaque compte (table `history`). Réglages → « Exporter une sauvegarde » télécharge toutes vos données, reçus compris.
+- **Mise à jour** : `git pull && docker compose up -d --build`.
+- **Tables** : `users`, `donations`, `incomes`, `pledges`, `beneficiaries`, `files`, `history` (toutes liées à `user_id`).
 
 ## Lancer en local
 

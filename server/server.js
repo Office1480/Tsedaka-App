@@ -270,6 +270,7 @@ async function api(req, res, p) {
   if (p === '/api/login' && m === 'POST') {
     if (limited(req)) throw err(429, 'Trop de tentatives. Réessayez dans quelques minutes.');
     const { email, password } = await readJSON(req, 10e3);
+    if (!db.prepare('SELECT 1 FROM users LIMIT 1').get()) throw err(404, 'Aucun compte n’existe encore sur ce site : créez le vôtre avec « Créer un compte ».');
     const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim().toLowerCase());
     const ok = await checkPw(password, user?.pw_hash || DUMMY_HASH);
     if (!user || !ok) { fail(req); throw err(401, 'E-mail ou mot de passe incorrect'); }

@@ -42,7 +42,7 @@ export async function showAuth({ login, signup, config }) {
           <button class="tab2" data-mode="signup" role="tab">Créer un compte</button>
         </div>
         <form class="form" novalidate autocomplete="on">
-          <p class="lp-first hidden">Bienvenue&nbsp;! Créez le premier compte : il sera administrateur de ce site.</p>
+          <p class="lp-first hidden">Bienvenue&nbsp;! Aucun compte n’existe encore. Créez le vôtre ici (votre e-mail + un nouveau mot de passe de votre choix) : il sera administrateur de ce site. L’ancien mot de passe unique ne sert plus.</p>
           <label class="field" data-only="signup"><span>Votre nom</span><input name="name" autocomplete="name" placeholder="Prénom Nom"></label>
           <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="email" inputmode="email" placeholder="vous@exemple.com" required></label>
           <label class="field"><span>Mot de passe</span><input name="password" type="password" autocomplete="current-password" placeholder="8 caractères minimum" required minlength="8"></label>
@@ -99,6 +99,7 @@ export async function showAuth({ login, signup, config }) {
       if (mode === 'signup') await signup(f.elements.name.value.trim(), email, pw);
       else await login(email, pw);
     } catch (ex) {
+      if (mode === 'login' && cfg.firstUser) { setMode('signup'); f.elements.name.focus(); }
       err.textContent = ex instanceof TypeError ? 'Serveur injoignable. Vérifiez votre connexion.' : ex.message;
     } finally {
       if (root) btn.disabled = false;
